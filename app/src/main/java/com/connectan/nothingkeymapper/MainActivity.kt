@@ -30,7 +30,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.connectan.nothingkeymapper.data.PreferencesManager
 import com.connectan.nothingkeymapper.model.AppInfo
 import com.connectan.nothingkeymapper.model.KeyMapping
-import com.connectan.nothingkeymapper.model.ESSENTIAL_SCAN_CODE
+import com.connectan.nothingkeymapper.model.SpecialKey
 import com.connectan.nothingkeymapper.model.KeyAction
 import com.connectan.nothingkeymapper.priv.PrivilegedShell
 import com.connectan.nothingkeymapper.priv.ShizukuState
@@ -169,7 +169,7 @@ fun MainScreen() {
 
             item {
                 Text(
-                    text = "ボタン割り当て (Essential Key 等)",
+                    text = "ボタン割り当て (Essential Key / Glyph Matrix 等)",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 8.dp)
@@ -211,13 +211,16 @@ fun MainScreen() {
             }
 
             // カードがなくなっても復元の失敗は見えるようにする
-            if (mappings.none { it.scanCode == ESSENTIAL_SCAN_CODE } && SystemController.essentialStatus.startsWith("⚠")) {
-                item { Text(SystemController.essentialStatus, color = MaterialTheme.colorScheme.error) }
-            }
+            SpecialKey.entries
+                .filter { key -> mappings.none { it.scanCode == key.scanCode } }
+                .mapNotNull { key -> SystemController.suppressStatus[key.scanCode]?.takeIf { it.startsWith("⚠") }?.let { key to it } }
+                .forEach { (key, status) ->
+                    item { Text("${key.label} $status", color = MaterialTheme.colorScheme.error) }
+                }
 
             item {
                 Text(
-                    "このアプリを削除する前に、割り当てと消音をオフにしてください（元の状態に戻ります）。",
+                    "このアプリを削除する前に、Essential Key / Glyph Matrix の割り当てと消音をオフにしてください（元の状態に戻ります）。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -384,8 +387,8 @@ fun KeyMappingCard(
                 }
             }
 
-            if (mapping.scanCode == ESSENTIAL_SCAN_CODE && SystemController.essentialStatus.isNotEmpty()) {
-                Text(SystemController.essentialStatus, style = MaterialTheme.typography.bodySmall)
+            SystemController.suppressStatus[mapping.scanCode]?.takeIf { it.isNotEmpty() }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall)
             }
 
             HorizontalDivider()
@@ -437,8 +440,11 @@ fun KeyCaptureDialog(
             KeyCaptureBus.onKeyCaptured = { keyCode, scanCode ->
                 capturedKeyCode = keyCode
                 capturedScanCode = scanCode
+                val special = SpecialKey.from(scanCode)
                 val name = KeyEvent.keyCodeToString(keyCode)
-                if (name != "KEYCODE_UNKNOWN") {
+                if (special != null) {
+                    label = special.label
+                } else if (name != "KEYCODE_UNKNOWN") {
                     label = name.removePrefix("KEYCODE_")
                 }
             }
@@ -459,7 +465,7 @@ fun KeyCaptureDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 } else if (capturedKeyCode == null) {
-                    Text("割り当てたい物理ボタン（Essential Keyなど）を1回押してください...")
+                    Text("割り当てたい物理ボタン（Essential Key・Glyph Matrixボタンなど）を1回押してください...")
                 } else {
                     Text("検出成功！ KeyCode: $capturedKeyCode, ScanCode: $capturedScanCode")
                 }

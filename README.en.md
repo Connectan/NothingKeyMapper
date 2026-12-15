@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.svg" width="96" alt="icon"></p>
+
 # Nothing Key & Shutter
 
 [日本語](README.md) | **English**
@@ -6,7 +8,7 @@
 ![Version](https://img.shields.io/badge/version-1.2-brightgreen)
 ![Made with](https://img.shields.io/badge/Jetpack%20Compose-Kotlin-7F52FF?logo=kotlin&logoColor=white)
 
-**An Android app that remaps the Essential Key and other hardware buttons on a Nothing Phone, and silences the forced camera shutter sound on Japanese-region devices.**
+**An Android app that remaps the Essential Key, the Glyph Matrix button and other hardware buttons on a Nothing Phone, and silences the forced camera shutter sound on Japanese-region devices.**
 
 > Unofficial. Not affiliated with Nothing Technology Limited.
 
@@ -15,7 +17,7 @@
 ## Features
 
 ### Button remapping
-- Register Essential Key, volume keys and other hardware buttons by pressing them.
+- Register the Essential Key, the Glyph Matrix button (on the back), volume keys and other hardware buttons by pressing them.
 - Assign a different action to **single tap, double tap and long press**.
 - Available actions:
   - **Launch any installed app**
@@ -32,6 +34,9 @@ While an action is assigned to the Essential Key, its original functions (screen
 - The original setting values are saved before any change and put back on restore.
 - A button with no action assigned is passed through untouched.
 
+### Also disables the stock Glyph Matrix button behavior
+While an action is assigned to the Glyph Matrix button (scan code `251`), Glyph Toys and the haptic feedback on press are turned off. Like the Essential Key, deleting or switching off the mapping restores the original setting.
+
 ### Forced shutter sound mute
 On devices sold in Japan the shutter sound plays even in silent mode. This app mutes only that forced sound (`AUDIO_STREAM_ENFORCED_AUDIBLE`).
 
@@ -43,7 +48,7 @@ On devices sold in Japan the shutter sound plays even in silent mode. This app m
 
 ## Requirements
 
-- Tested on a **Nothing Phone (3)** only. Other models are untested (the Essential Key scan code `250` is hard-coded).
+- Tested on a **Nothing Phone (3)** only. Other models are untested (scan code `250` for the Essential Key and `251` for the Glyph Matrix button are hard-coded).
 - Android 10 or later
 - **Accessibility service** (used to detect key presses)
 - **[Shizuku](https://shizuku.rikka.app/)** (used to disable the stock Essential Key behavior, mute the shutter, take photos/videos and change the ringer mode)
@@ -63,10 +68,11 @@ Launching apps, screenshots, flashlight, media controls and Home/Back work witho
 
 ### ⚠️ Notes
 - **Restart Shizuku after every reboot.** The shutter mute does not work until it is running (the Essential Key disable survives reboots).
-- **Remove the Essential Key mapping and turn the mute off before uninstalling.** Otherwise the stock Essential Key features stay disabled.
+- **Remove the Essential Key / Glyph Matrix mappings and turn the mute off before uninstalling.** Otherwise the stock features stay disabled.
 - While the Essential Key is assigned, the Essential Space app itself is unavailable.
 - Key input and shooting with the screen off or on the lock screen are not supported.
 - Muting while headphones or Bluetooth are connected is untested.
+- Disabling the stock Glyph Matrix button behavior works by switching a system setting. Verification on the Nothing Phone (3) is still in progress, so it may not be fully effective.
 - Use at your own risk.
 
 ---
@@ -77,6 +83,7 @@ Launching apps, screenshots, flashlight, media controls and Home/Back work witho
 |---|---|
 | Key detection | Accessibility service `onKeyEvent` (`FLAG_REQUEST_FILTER_KEY_EVENTS`). The Essential Key has no key code, so it is matched by scan code |
 | Disabling stock Essential Key behavior | Via Shizuku: `pm disable-user` on `com.nothing.ntessentialspace` / `com.nothing.ntessentialrecorder`, and the `nt_essential_voice_action_*` settings set to 0. Restored with `pm enable` and the saved values |
+| Disabling stock Glyph Matrix behavior | Via Shizuku: `settings put system led_effect_glyph_toys_enable 0`. On restore the saved value is put back (or the key is deleted if it was unset) |
 | Shutter mute | Via Shizuku: `cmd audio adj-group-volume <enforced-audible group> UNMUTE → MUTE`. Plain `setStreamVolume` is overridden by the forced camera sound setting (`config_camera_sound_forced`) |
 | Shooting | `am start` (`STILL_IMAGE_CAMERA` / `VIDEO_CAMERA`, clearing the task) and `input keyevent KEYCODE_CAMERA` |
 

@@ -33,10 +33,11 @@ class PreferencesManager(context: Context) {
             ?: DEFAULT_CAMERA_PACKAGES
         set(value) = prefs.edit().putStringSet(KEY_CAMERA_PACKAGES, value).apply()
 
-    /** Essential Key の元の機能を止める前の状態。null なら何も変更していない。 */
-    var essentialBackup: String?
-        get() = prefs.getString("essential_backup", null)
-        set(value) = prefs.edit().putString("essential_backup", value).apply()
+    /** 元の機能を止める前の状態（キーごと）。null なら何も変更していない。 */
+    fun getSuppressBackup(scanCode: Int): String? = prefs.getString("suppress_backup_$scanCode", null)
+
+    fun setSuppressBackup(scanCode: Int, value: String?) =
+        prefs.edit().putString("suppress_backup_$scanCode", value).apply()
 
     var shutterApplied: Boolean
         get() = prefs.getBoolean("shutter_applied", false)

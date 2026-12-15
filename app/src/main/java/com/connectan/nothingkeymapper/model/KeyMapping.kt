@@ -1,8 +1,5 @@
 package com.connectan.nothingkeymapper.model
 
-/** Nothing Phone の Essential Key のスキャンコード。 */
-const val ESSENTIAL_SCAN_CODE = 250
-
 data class KeyMapping(
     val id: String,
     val keyCode: Int,

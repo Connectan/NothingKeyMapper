@@ -2,10 +2,11 @@ package com.connectan.nothingkeymapper.priv
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.connectan.nothingkeymapper.data.PreferencesManager
-import com.connectan.nothingkeymapper.model.ESSENTIAL_SCAN_CODE
+import com.connectan.nothingkeymapper.model.SpecialKey
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -14,19 +15,10 @@ import java.util.concurrent.Executors
  * 何度呼んでも同じ結果になるので、状況が変わるたびに sync() すればよい。
  */
 object SystemController {
-    private val ESSENTIAL_PACKAGES = listOf(
-        "com.nothing.ntessentialspace",
-        "com.nothing.ntessentialrecorder"
-    )
-    private val ESSENTIAL_SETTINGS = listOf(
-        "nt_essential_voice_action_double_click",
-        "nt_essential_voice_action_hold"
-    )
-
     private val executor = Executors.newSingleThreadExecutor()
 
-    var essentialStatus by mutableStateOf("")
-        private set
+    /** スキャンコードごとの「元の機能」の状態表示 */
+    val suppressStatus = mutableStateMapOf<Int, String>()
     var shutterStatus by mutableStateOf("")
         private set
 
@@ -34,7 +26,7 @@ object SystemController {
         val app = context.applicationContext
         executor.execute {
             val prefs = PreferencesManager(app)
-            essentialStatus = syncEssential(app, prefs)
+            SpecialKey.entries.forEach { suppressStatus[it.scanCode] = syncSuppression(app, prefs, it) }
             shutterStatus = syncShutter(app, prefs)
         }
     }
@@ -47,13 +39,13 @@ object SystemController {
         }
     }
 
-    /** Essential Key に何か1つでも割り当てがあれば、元の機能を止める。 */
-    private fun essentialWanted(prefs: PreferencesManager) =
-        prefs.getKeyMappings().any { it.enabled && it.hasAction && it.scanCode == ESSENTIAL_SCAN_CODE }
+    /** そのキーに何か1つでも割り当てがあれば、元の機能を止める。 */
+    private fun wanted(prefs: PreferencesManager, key: SpecialKey) =
+        prefs.getKeyMappings().any { it.enabled && it.hasAction && it.scanCode == key.scanCode }
 
-    private fun syncEssential(context: Context, prefs: PreferencesManager): String {
-        val wanted = essentialWanted(prefs)
-        val backup = prefs.essentialBackup?.let { JSONObject(it) }
+    private fun syncSuppression(context: Context, prefs: PreferencesManager, key: SpecialKey): String {
+        val wanted = wanted(prefs, key)
+        val backup = prefs.getSuppressBackup(key.scanCode)?.let { JSONObject(it) }
         if (!wanted && backup == null) return "元の機能: 有効（割り当てなし）"
 
         if (PrivilegedShell.state() != ShizukuState.READY) {
@@ -63,42 +55,42 @@ object SystemController {
                 else -> "⚠ 元の機能を戻せていません。Shizukuを起動してください"
             }
         }
-        return if (wanted) disableEssential(context, prefs, backup) else restoreEssential(context, prefs, backup!!)
+        return if (wanted) disable(context, prefs, key, backup) else restore(context, prefs, key, backup!!)
     }
 
-    private fun disableEssential(context: Context, prefs: PreferencesManager, backup: JSONObject?): String {
+    private fun disable(context: Context, prefs: PreferencesManager, key: SpecialKey, backup: JSONObject?): String {
         if (backup == null) {
-            // 変更する前に設定値を保存する。
+            // 変更する前に設定値を保存する。未設定なら "null"。
             // パッケージは戻すときに必ず有効化する（以前の試行で無効のまま残っていても本来の状態に戻す）。
             val json = JSONObject()
-            ESSENTIAL_SETTINGS.forEach { key ->
-                val value = PrivilegedShell.exec(context, "settings get secure $key")?.takeIf { it.ok }
+            key.settings.forEach { spec ->
+                val value = PrivilegedShell.exec(context, "settings get ${spec.namespace} ${spec.key}")?.takeIf { it.ok }
                     ?: return "⚠ 状態を読み取れませんでした"
-                json.put(key, value.output.trim())
+                json.put("${spec.namespace}/${spec.key}", value.output.trim())
             }
-            prefs.essentialBackup = json.toString()
+            prefs.setSuppressBackup(key.scanCode, json.toString())
         }
 
-        val commands = ESSENTIAL_PACKAGES.map { "pm disable-user --user 0 $it" } +
-            ESSENTIAL_SETTINGS.map { "settings put secure $it 0" }
+        val commands = key.packages.map { "pm disable-user --user 0 $it" } +
+            key.settings.map { "settings put ${it.namespace} ${it.key} ${it.offValue}" }
         val results = commands.map { PrivilegedShell.exec(context, it) }
         return if (results.all { it?.ok == true }) "元の機能: 無効化中" else
             "⚠ 一部を無効化できませんでした: " + results.firstOrNull { it?.ok != true }?.output?.trim().orEmpty()
     }
 
-    private fun restoreEssential(context: Context, prefs: PreferencesManager, backup: JSONObject): String {
-        val commands = ESSENTIAL_PACKAGES.map { "pm enable $it" }.toMutableList()
-        ESSENTIAL_SETTINGS.forEach { key ->
-            val value = backup.optString(key, "null")
-            commands += if (value == "null" || value.toIntOrNull() == null) {
-                "settings delete secure $key"
+    private fun restore(context: Context, prefs: PreferencesManager, key: SpecialKey, backup: JSONObject): String {
+        val commands = key.packages.map { "pm enable $it" }.toMutableList()
+        key.settings.forEach { spec ->
+            val value = backup.optString("${spec.namespace}/${spec.key}", "null")
+            commands += if (value == "null") {
+                "settings delete ${spec.namespace} ${spec.key}"
             } else {
-                "settings put secure $key $value"
+                "settings put ${spec.namespace} ${spec.key} $value"
             }
         }
         val results = commands.map { PrivilegedShell.exec(context, it) }
         if (results.any { it?.ok != true }) return "⚠ 元の機能を戻せませんでした。もう一度お試しください"
-        prefs.essentialBackup = null
+        prefs.setSuppressBackup(key.scanCode, null)
         return "元の機能: 有効（復元しました）"
     }
 

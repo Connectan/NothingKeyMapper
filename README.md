@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.svg" width="96" alt="icon"></p>
+
 # Nothing Key & Shutter
 
 **日本語** | [English](README.en.md)
@@ -6,7 +8,7 @@
 ![Version](https://img.shields.io/badge/version-1.2-brightgreen)
 ![Made with](https://img.shields.io/badge/Jetpack%20Compose-Kotlin-7F52FF?logo=kotlin&logoColor=white)
 
-**Nothing Phone の Essential Key や音量キーに好きな操作を割り当てて、日本版で強制されるシャッター音も消す Android アプリです。**
+**Nothing Phone の Essential Key・Glyph Matrix ボタン・音量キーに好きな操作を割り当てて、日本版で強制されるシャッター音も消す Android アプリです。**
 
 > 非公式のアプリです。Nothing Technology Limited とは関係ありません。
 
@@ -15,7 +17,7 @@
 ## できること
 
 ### ボタンの割り当て変更
-- Essential Key・音量キーなどの物理ボタンを、押して登録できます。
+- Essential Key・Glyph Matrix ボタン（背面）・音量キーなどの物理ボタンを、押して登録できます。
 - **シングルタップ・ダブルタップ・長押し** にそれぞれ別の操作を割り当てられます。
 - 割り当てられる操作:
   - **アプリの起動**（インストール済みのどのアプリでも）
@@ -32,6 +34,9 @@ Essential Key に操作を割り当てている間は、本来の機能（スク
 - 変更前の設定値はアプリ内に保存しているので、復元時にその値へ戻します。
 - 操作が1つも設定されていないボタンは、元の動作のまま素通しにします。
 
+### Glyph Matrix ボタンの元の機能も無効化
+Glyph Matrix ボタン（スキャンコード `251`）に操作を割り当てている間は、Glyph トイ（マトリクスの表示切替）とボタンを押したときの振動を止めます。Essential Key と同じく、割り当てを削除する / オフにすると元に戻します。
+
 ### シャッター音の強制ミュート
 日本向けの端末では、ミュートやマナーモードでもシャッター音が鳴ります。このアプリは、その **強制シャッター音（`AUDIO_STREAM_ENFORCED_AUDIBLE`）だけ** を消します。
 
@@ -43,7 +48,7 @@ Essential Key に操作を割り当てている間は、本来の機能（スク
 
 ## 必要なもの
 
-- **Nothing Phone (3)** で動作確認しています。ほかの機種は未確認です（Essential Key のスキャンコードは `250` を使っています）。
+- **Nothing Phone (3)** で動作確認しています。ほかの機種は未確認です（Essential Key は `250`、Glyph Matrix ボタンは `251` のスキャンコードを使っています）。
 - Android 10 以上
 - **ユーザー補助サービス**（ボタン入力の検出に使います）
 - **[Shizuku](https://shizuku.rikka.app/)**（Essential Key の元の機能の無効化、シャッター消音、撮影・マナーモード切替に使います）
@@ -63,10 +68,11 @@ Essential Key に操作を割り当てている間は、本来の機能（スク
 
 ### ⚠️ 注意
 - **スマホを再起動したら、Shizuku を起動し直してください。** 起動するまで、シャッター消音は効きません（Essential Key の無効化は再起動後も残ります）。
-- **アプリを削除する前に、Essential Key の割り当てとシャッター消音をオフにしてください。** 先に削除すると、Essential Key の元の機能が無効のまま残ります。
+- **アプリを削除する前に、Essential Key / Glyph Matrix の割り当てとシャッター消音をオフにしてください。** 先に削除すると、元の機能が無効のまま残ります。
 - Essential Key の割り当て中は、Essential Space アプリ自体も使えなくなります。
 - 画面オフ中・ロック画面中のキー入力や撮影には対応していません。
 - イヤホンや Bluetooth 接続中のシャッター消音は未確認です。
+- Glyph Matrix ボタンの元の機能の無効化は、システムの設定値を切り替える方式です。Nothing Phone (3) での動作確認は進めている途中で、効果が不十分な場合があります。
 - 使用は自己責任でお願いします。
 
 ---
@@ -77,6 +83,7 @@ Essential Key に操作を割り当てている間は、本来の機能（スク
 |---|---|
 | ボタン検出・割り当て | ユーザー補助サービスの `onKeyEvent`（`FLAG_REQUEST_FILTER_KEY_EVENTS`）。Essential Key はキーコードを持たないため、スキャンコードで判別します |
 | Essential Key の元の機能の無効化 | Shizuku 経由で `pm disable-user`（`com.nothing.ntessentialspace` / `com.nothing.ntessentialrecorder`）と、音声操作の設定値（`nt_essential_voice_action_*`）を 0 に。解除時に `pm enable` と設定値の復元 |
+| Glyph Matrix の元の機能の無効化 | Shizuku 経由で `settings put system led_effect_glyph_toys_enable 0`。解除時は保存しておいた値に戻します（未設定だった場合は削除） |
 | シャッター消音 | Shizuku 経由で `cmd audio adj-group-volume <強制音の音量グループ> UNMUTE → MUTE`。通常の `setStreamVolume` はカメラ音の強制設定（`config_camera_sound_forced`）に上書きされるため効きません |
 | 撮影 | `am start`（`STILL_IMAGE_CAMERA` / `VIDEO_CAMERA`、タスクをクリアして開き直す）と `input keyevent KEYCODE_CAMERA` |
 
