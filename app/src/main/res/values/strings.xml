@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Nothing Key &amp; Shutter</string>
+    <string name="accessibility_service_description">Essential Keyなどのハードウェアボタンの割り当て変更と、カメラ起動時のシャッター音自動ミュートを行います。</string>
+</resources>
