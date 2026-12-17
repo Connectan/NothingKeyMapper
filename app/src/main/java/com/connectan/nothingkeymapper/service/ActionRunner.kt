@@ -9,8 +9,10 @@ import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.widget.Toast
+import com.connectan.nothingkeymapper.data.PreferencesManager
 import com.connectan.nothingkeymapper.model.KeyAction
 import com.connectan.nothingkeymapper.priv.PrivilegedShell
+import com.connectan.nothingkeymapper.priv.SystemController
 import com.connectan.nothingkeymapper.util.AppUtils
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -49,12 +51,8 @@ class ActionRunner(private val service: AccessibilityService) {
             return
         }
         when (action) {
-            KeyAction.SHUTTER -> camera(SHUTTER_SCRIPT)
-            KeyAction.VIDEO -> {
-                // 録音中でカメラが前面なら停止、そうでなければ動画モードで開いて開始
-                val recording = audioManager.activeRecordingConfigurations.isNotEmpty()
-                camera(videoScript(recording))
-            }
+            KeyAction.SHUTTER -> camera(shutterScript())
+            KeyAction.VIDEO -> camera(videoScript())
             KeyAction.SCREENSHOT -> global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
             KeyAction.FLASHLIGHT -> toggleTorch()
             KeyAction.PLAY_PAUSE -> mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
@@ -125,23 +123,22 @@ class ActionRunner(private val service: AccessibilityService) {
         }
     }
 
-    private companion object {
-        const val CAMERA = "com.nothing.camera"
-        const val FOCUSED = "focused(){ dumpsys window 2>/dev/null | grep -q 'mCurrentFocus=Window.* $CAMERA/'; }; "
+    private fun muteGuard() = if (PreferencesManager(service).isShutterMuteEnabled) "ensure_mute; " else ""
 
-        // CLEAR_TASK で開き直さないと前回のモードのまま前面に出る。起動直後はキーを受け付けないので約2秒待つ。
-        fun open(mode: String) =
-            "am start -f 0x10008000 -a android.media.action.$mode -p $CAMERA >/dev/null 2>&1 && sleep 2.2; "
+    private fun shutterScript() = SystemController.shellLib(service) +
+        "if ! focused; then " + open("STILL_IMAGE_CAMERA") + "wait_focus 1.2; fi; " +
+        muteGuard() + "shoot_photo"
 
-        const val PRESS = "focused || exit 3; input keyevent KEYCODE_CAMERA"
+    private fun videoScript() = SystemController.shellLib(service) +
+        // 録画中 → 停止
+        "if cam_rec; then " +
+        "if ! focused; then am start -a android.media.action.VIDEO_CAMERA -p \$CAM >/dev/null 2>&1; wait_focus 0.5; fi; " +
+        muteGuard() + "stop_video; " +
+        // 停止中 → 動画モードで開き直して開始
+        "else " + open("VIDEO_CAMERA") + "wait_focus 1.2; " +
+        muteGuard() + "start_video; fi"
 
-        val SHUTTER_SCRIPT = FOCUSED + "if ! focused; then " + open("STILL_IMAGE_CAMERA") + "fi; " + PRESS
-
-        fun videoScript(recording: Boolean) =
-            FOCUSED + if (recording) {
-                "if ! focused; then " + open("VIDEO_CAMERA") + "fi; " + PRESS
-            } else {
-                open("VIDEO_CAMERA") + PRESS
-            }
-    }
+    // CLEAR_TASK で開き直さないと、前回のモードのまま前面に出る
+    private fun open(mode: String) =
+        "am start -f 0x10008000 -a android.media.action.$mode -p \$CAM >/dev/null 2>&1; "
 }

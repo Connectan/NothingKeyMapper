@@ -53,9 +53,9 @@ class NothingKeyAccessibilityService : AccessibilityService() {
         private const val LONG_PRESS_TIMEOUT_MS = 500L
     }
 
-    private fun scheduleShutterReapply() {
+    private fun scheduleShutterReapply(delayMs: Long = 800L) {
         handler.removeCallbacks(reapplyShutter)
-        handler.postDelayed(reapplyShutter, 800L)
+        handler.postDelayed(reapplyShutter, delayMs)
     }
 
     override fun onServiceConnected() {
@@ -73,7 +73,7 @@ class NothingKeyAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg in prefs.cameraPackages) SystemController.syncShutterOnly(this)
+        if (pkg in prefs.cameraPackages) scheduleShutterReapply(300L)
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {

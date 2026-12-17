@@ -72,7 +72,7 @@ Launching apps, screenshots, flashlight, media controls and Home/Back work witho
 - While the Essential Key is assigned, the Essential Space app itself is unavailable.
 - Key input and shooting with the screen off or on the lock screen are not supported.
 - Muting while headphones or Bluetooth are connected is untested.
-- Disabling the stock Glyph Matrix button behavior works by switching a system setting. Verification on the Nothing Phone (3) is still in progress, so it may not be fully effective.
+- Disabling the stock Glyph Matrix button behavior works by switching a system setting (`led_effect_glyph_toys_enable`); verified on the Nothing Phone (3).
 - Use at your own risk.
 
 ---

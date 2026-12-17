@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.connectan.nothingkeymapper.R
 import com.connectan.nothingkeymapper.data.PreferencesManager
 import com.connectan.nothingkeymapper.model.SpecialKey
 import org.json.JSONObject
@@ -94,10 +95,14 @@ object SystemController {
         return "元の機能: 有効（復元しました）"
     }
 
+    /** 共通のシェル関数（res/raw/shell_lib.sh）。 */
+    fun shellLib(context: Context): String =
+        context.resources.openRawResource(R.raw.shell_lib).bufferedReader().use { it.readText() }
+
     /**
      * 日本版の強制シャッター音は AUDIO_STREAM_ENFORCED_AUDIBLE で鳴る。
      * 通常の音量操作は効かないため、音量グループのミュートを使う。
-     * マナーモード切替などで解除されるので、そのたびに UNMUTE → MUTE でかけ直す。
+     * マナーモード切替などで解除されるので、解除されているときだけかけ直す。
      */
     private fun syncShutter(context: Context, prefs: PreferencesManager): String {
         val wanted = prefs.isShutterMuteEnabled
@@ -106,11 +111,12 @@ object SystemController {
             return if (wanted) "⚠ 消音できません。Shizukuを起動してください" else "⚠ 音を戻せていません。Shizukuを起動してください"
         }
 
-        val findGroup = "G=\$(dumpsys media.audio_policy | grep -m1 -o -- '-AUDIO_STREAM_ENFORCED_AUDIBLE (id: [0-9]*' | grep -o '[0-9]*\$'); [ -n \"\$G\" ] || exit 2; "
+        val lib = shellLib(context)
         if (!wanted) {
             val result = PrivilegedShell.exec(
                 context,
-                findGroup + "cmd audio adj-group-volume \$G UNMUTE && cmd audio set-group-volume \$G \$(cmd audio get-max-volume 7 | grep -o '[0-9]*\$')"
+                lib + "G=\$(mute_group); [ -n \"\$G\" ] || exit 2; " +
+                    "cmd audio adj-group-volume \$G UNMUTE && cmd audio set-group-volume \$G \$(cmd audio get-max-volume 7 | grep -o '[0-9]*\$')"
             )
             if (result?.ok != true) return "⚠ 音を戻せませんでした"
             prefs.shutterApplied = false
@@ -120,8 +126,7 @@ object SystemController {
         prefs.shutterApplied = true
         val result = PrivilegedShell.exec(
             context,
-            findGroup + "cmd audio adj-group-volume \$G UNMUTE >/dev/null && cmd audio adj-group-volume \$G MUTE >/dev/null && sleep 0.3 && " +
-                "dumpsys media.audio_policy | grep -A14 -- \"-AUDIO_STREAM_ENFORCED_AUDIBLE (id: \$G)\" | grep -E 'true|false'"
+            lib + "ensure_mute || exit 2; sleep 0.3; mute_status \$(mute_group)"
         )
         if (result?.ok != true) return "⚠ 消音に失敗しました"
         // 0002 はスピーカー。イヤホン接続中は別の出力先になるため、0 の出力先があるかで判定する。

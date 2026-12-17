@@ -72,7 +72,7 @@ Glyph Matrix ボタン（スキャンコード `251`）に操作を割り当て�
 - Essential Key の割り当て中は、Essential Space アプリ自体も使えなくなります。
 - 画面オフ中・ロック画面中のキー入力や撮影には対応していません。
 - イヤホンや Bluetooth 接続中のシャッター消音は未確認です。
-- Glyph Matrix ボタンの元の機能の無効化は、システムの設定値を切り替える方式です。Nothing Phone (3) での動作確認は進めている途中で、効果が不十分な場合があります。
+- Glyph Matrix ボタンの元の機能の無効化は、システムの設定値（`led_effect_glyph_toys_enable`）を切り替える方式です。Nothing Phone (3) で動作確認しています。
 - 使用は自己責任でお願いします。
 
 ---
